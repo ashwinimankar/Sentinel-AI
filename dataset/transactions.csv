@@ -1,0 +1,17 @@
+
+transaction_id,amount,transaction_type,location,time,is_fraud
+T001,500,UPI,Bengaluru,10:30,0
+T002,1200,Card,Mysuru,11:15,0
+T003,75000,UPI,Mumbai,02:30,1
+T004,800,Cash,Kalaburagi,12:00,0
+T005,95000,Card,Delhi,03:15,1
+T006,1500,UPI,Bengaluru,14:20,0
+T007,60000,NetBanking,Hyderabad,01:45,1
+T008,2500,Card,Mysuru,16:30,0
+T009,450,UPI,Kalaburagi,09:00,0
+T010,85000,UPI,Chennai,02:00,1
+T011,3000,Cash,Bengaluru,18:15,0
+T012,1200,Card,Delhi,13:30,0
+T013,70000,NetBanking,Mumbai,04:00,1
+T014,900,UPI,Mysuru,10:45,0
+T015,200000,Card,Hyderabad,01:00,1
