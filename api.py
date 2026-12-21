@@ -176,6 +176,30 @@ class WhatIfRequest(BaseModel):
     modified_transaction: Transaction
 
 
+
+class NumberTransactionCheckRequest(BaseModel):
+    check_type: str = Field(min_length=1, max_length=30)
+    value: str = Field(min_length=1, max_length=100)
+
+    @field_validator("check_type")
+    @classmethod
+    def validate_check_type(cls, value):
+        value = value.strip().upper()
+        if value not in ["MOBILE_NUMBER", "TRANSACTION_ID"]:
+            raise ValueError(
+                "Check type must be MOBILE_NUMBER or TRANSACTION_ID"
+            )
+        return value
+
+    @field_validator("value")
+    @classmethod
+    def validate_value(cls, value):
+        value = value.strip()
+        if not value:
+            raise ValueError("Value cannot be empty")
+        return value
+
+
 # =====================================================
 # 5. DATABASE CONNECTION AND MIGRATION
 # =====================================================
@@ -815,6 +839,97 @@ def transaction_history(
         "total_records": len(history),
         "history": history
     }
+
+
+# =====================================================
+# 17. NUMBER AND TRANSACTION ID CHECKER
+# =====================================================
+
+@app.post("/number-transaction-check")
+def number_transaction_check(
+    request_data: NumberTransactionCheckRequest,
+    current_user: dict = Depends(get_current_user)
+):
+    value = request_data.value.strip()
+
+    # MOBILE NUMBER FORMAT CHECK ONLY
+    if request_data.check_type == "MOBILE_NUMBER":
+        digits = re.sub(r"[\s-]", "", value)
+
+        valid = bool(
+            re.fullmatch(r"(?:\+91)?[6-9]\d{9}", digits)
+        )
+
+        return {
+            "valid_format": valid,
+            "verified_reports_available": False,
+            "risk_level": "Unknown",
+            "status": "FORMAT VALID" if valid else "INVALID FORMAT",
+            "message": (
+                "The Indian mobile number format is valid. "
+                "This does not verify the owner, active status, "
+                "fraud history or safety."
+                if valid else
+                "The mobile number does not match the expected "
+                "Indian mobile number format."
+            )
+        }
+
+    # SEARCH ONLY THE LOGGED-IN USER'S RECORDS
+    try:
+        with get_connection() as connection:
+            row = connection.execute(
+                """
+                SELECT *
+                FROM transactions
+                WHERE id = ? AND user_id = ?
+                LIMIT 1
+                """,
+                (value, current_user["id"])
+            ).fetchone()
+
+        if row is None:
+            return {
+                "found": False,
+                "status": "NOT FOUND",
+                "message": (
+                    "No matching transaction record was found "
+                    "in your Sentinel AI account. This does not "
+                    "prove the transaction is genuine or fraudulent."
+                )
+            }
+
+        record = dict(row)
+        probability = float(record["fraud_probability"])
+
+        if probability >= 70:
+            risk_level = "High Risk"
+        elif probability >= 40:
+            risk_level = "Medium Risk"
+        else:
+            risk_level = "Low Risk"
+
+        return {
+            "found": True,
+            "status": record["status"],
+            "risk_level": risk_level,
+            "fraud_probability": probability,
+            "transaction_id": record["id"],
+            "payment_status": record["payment_status"],
+            "record_type": record["record_type"],
+            "timestamp": record["timestamp"],
+            "message": (
+                "A matching transaction record was found in your "
+                "Sentinel AI account. This is not independent "
+                "verification from a bank or payment provider."
+            )
+        }
+
+    except sqlite3.Error:
+        raise HTTPException(
+            status_code=500,
+            detail="Unable to search transaction history"
+        )
 
 
 # =====================================================
