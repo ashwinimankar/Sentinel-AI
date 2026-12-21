@@ -1,6 +1,10 @@
 pandas
+numpy
 scikit-learn
 joblib
 matplotlib
 fastapi
 uvicorn
+pydantic
+pwdlib[argon2]
+PyJWT
